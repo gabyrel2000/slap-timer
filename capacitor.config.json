@@ -1,0 +1,9 @@
+{
+  "appId": "com.slaptimer.app",
+  "appName": "Slap Timer",
+  "webDir": "www",
+  "server": {
+    "url": "https://SEU-USUARIO.github.io/slap-timer/",
+    "cleartext": false
+  }
+}
