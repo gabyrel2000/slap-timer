@@ -98,6 +98,7 @@ select{width:100%;font:500 14px var(--fm);padding:11px;color:var(--yl);backgroun
 
 <section class="cfg laps" id="laps" hidden></section>
 
+<p class="dim" style="text-align:center;font-size:11px;margin:18px 0 0">v3 · 18/12</p>
 <div id="cnt"></div>
 <div id="set" hidden><div class="sheet">
 <div class="shead"><h2>CONFIGURAÇÕES</h2><button class="chip" id="setX">✕ FECHAR</button></div>
@@ -124,6 +125,9 @@ select{width:100%;font:500 14px var(--fm);padding:11px;color:var(--yl);backgroun
 </div>
 
 <script>
+function dbg(m){try{let b=document.getElementById('dbg');if(!b){b=document.createElement('div');b.id='dbg';b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;background:#ff2a6d;color:#fff;font:12px monospace;padding:6px 8px;pointer-events:none';document.body.appendChild(b)}b.textContent='ERRO: '+m}catch(x){}}
+window.addEventListener('error',e=>dbg(e.message+' (linha '+(e.lineno||'?')+')'));
+window.addEventListener('unhandledrejection',e=>dbg('promessa: '+((e.reason&&e.reason.message)||e.reason)));
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const pad=n=>String(n).padStart(2,'0');
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -155,7 +159,7 @@ function say(t){
 }
 const pp=w=>w.p==null?5:w.p;
 const phaseSay=p=>say(p.t==='p'?'Prepare-se':p.t==='r'?'Descanso':p.s?'Exercício. Série '+p.s+' de '+p.n:'Começou');
-const FG=(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='android')?Capacitor.registerPlugin('ForegroundService'):null;
+const FG=(()=>{try{return(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='android')?Capacitor.registerPlugin('ForegroundService'):null}catch(e){return null}})();
 async function fgOn(){if(!FG)return;try{try{await FG.requestPermissions()}catch(e){}await FG.startForegroundService({id:1,title:'Slap Timer',body:'Escutando palmas',smallIcon:'ic_launcher',serviceType:128})}catch(e){}}
 function fgOff(){if(FG)try{FG.stopForegroundService().catch(()=>{})}catch(e){}}
 let wl;const keepOn=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}};
@@ -208,7 +212,7 @@ function render(){
     t=(h?h+':':'')+pad(Math.floor(ms/60000)%60)+':'+pad(Math.floor(ms/1000)%60)+'.'+pad(Math.floor(ms/10)%100);
     ph=SW.run?'EM EXECUÇÃO':SW.stopped?'PARADO':ms?'PAUSADO':'PRONTO';p=(ms%60000)/60000;
     if(!SW.run&&ms&&!SW.stopped)go='RETOMAR';
-    $('#laps').innerHTML=SW.laps.map((v,i)=>`<div><span>VOLTA ${SW.laps.length-i}</span><span>${(v/1000).toFixed(2)} s</span></div>`).join('');
+    if(SW._n!==SW.laps.length){SW._n=SW.laps.length;$('#laps').innerHTML=SW.laps.map((v,i)=>`<div><span>VOLTA ${SW.laps.length-i}</span><span>${(v/1000).toFixed(2)} s</span></div>`).join('');}
   }else{
     const cur=TM.ph[TM.i],left=TM.run?Math.max(0,TM.end-now):TM.rem,s=Math.ceil(left/1000);
     t=(s>=3600?Math.floor(s/3600)+':':'')+pad(Math.floor(s/60)%60)+':'+pad(s%60);
@@ -221,7 +225,7 @@ function render(){
     if(!TM.run&&TM.started)go='RETOMAR';
   }
   if(running())go='PAUSAR';
-  $('#time').textContent=t;$('#phase').textContent=ph;$('#meta').textContent=meta;$('#bGo').textContent=go;
+  [['#time',t],['#phase',ph],['#meta',meta],['#bGo',go]].forEach(([q,v])=>{const e=$(q);if(e.textContent!==v)e.textContent=v});
   fg.style.strokeDashoffset=C*(1-Math.min(1,Math.max(0,p)));fg.style.stroke=col;
 }
 function tick(){
@@ -344,7 +348,8 @@ $('#sens').addEventListener('change',saveUi);$('#voz').addEventListener('change'
 $('#gear').onclick=()=>{$('#set').hidden=false};$('#setX').onclick=()=>{$('#set').hidden=true};
 $('#micChip').onclick=()=>det?micOff():micOn();
 function pickVoice(){const n=$('#vsel').value;VOZ=speechSynthesis.getVoices().find(v=>v.name===n)||null}
-function loadVoices(){
+function loadVoices(){try{loadVoices0()}catch(e){try{$('#vrow').hidden=true}catch(x){}}}
+function loadVoices0(){
   if(!window.speechSynthesis){$('#vrow').hidden=true;return}
   const L=v=>v.lang.replace('_','-'),sc=v=>(/natural|neural|online/i.test(v.name)?50:0)+(v.localService?0:20)+(/google|francisca|antonio|thalita|luciana|felipe|camila/i.test(v.name)?30:0)+(/pt-BR/i.test(L(v))?40:0);
   const vs=speechSynthesis.getVoices().filter(v=>/^pt/i.test(L(v))).sort((a,b)=>sc(b)-sc(a));
@@ -353,10 +358,10 @@ function loadVoices(){
   if(vs.some(v=>v.name===vname))$('#vsel').value=vname;
   pickVoice()
 }
-if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadVoices;
+try{if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
 $('#vsel').onchange=()=>{vname=$('#vsel').value;pickVoice();saveUi();say('Prepare-se. Série 1 de 3.')};
 $('#vtest').onclick=()=>say('Prepare-se. Série 1 de 3. Descanso.');
-syncUi();loadVoices();renderWk();arm();render();
+[syncUi,loadVoices,renderWk,arm,render].forEach(f=>{try{f()}catch(e){dbg(e.message)}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
